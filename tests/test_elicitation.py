@@ -44,7 +44,8 @@ ALL_ELICITOR_TYPES = [
     for name in elicitation.__all__
     if name.endswith("Elicitor")
     and not name.startswith("Base")
-    and "VOIOptimal" not in name
+    and "OptimalVOI" not in name
+    and "ApproximateVOI" not in name
 ]
 
 
@@ -268,7 +269,13 @@ class TestElicitorsInNegotiation:
         strategy = EStrategy(strategy="titration-0.05")
         strategy.on_enter(nmi=neg.shared_nmi)
         kwargs = {}
-        if "VOI" in elicitor_type:
+        cls = getattr(elicitation, elicitor_type)
+        # VOI elicitors that pick from a dynamic query set need it switched
+        # on; the AAMAS'17 benchmarks (NoQuestions and subclasses) build
+        # their own fixed query set.
+        if issubclass(cls, elicitation.BaseVOIElicitor) and not issubclass(
+            cls, elicitation.NoQuestionsElicitor
+        ):
             kwargs["dynamic_query_set"] = True
         elicitor = instantiate(
             f"negmas_elicit.{elicitor_type}", strategy=strategy, user=user, **kwargs

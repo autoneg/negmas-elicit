@@ -5,6 +5,7 @@ Implements all Value-of-Information based elicitation methods.
 from __future__ import annotations
 
 import copy
+import random
 import time
 from abc import abstractmethod
 from collections import defaultdict
@@ -20,7 +21,7 @@ from negmas.sao import AspirationNegotiator, SAONegotiator
 from sortedcontainers import SortedList
 
 from negmas_elicit.base import BaseElicitor
-from negmas_elicit.common import _scale, argmax
+from negmas_elicit.common import _loc, _scale, argmax
 from negmas_elicit.expectors import Expector, MeanExpector
 from negmas_elicit.queries import Answer, Query, RangeConstraint
 from negmas_elicit.strategy import EStrategy
@@ -35,10 +36,15 @@ if TYPE_CHECKING:
 
 __all__ = [
     "BaseVOIElicitor",
-    "VOIElicitor",
-    "VOIFastElicitor",
+    "OptimalQueryElicitor",
+    "EntropyQueryElicitor",
+    "NoQuestionsElicitor",
+    "PerfectModelElicitor",
+    "RandomQueryElicitor",
+    "FastVOIElicitor",
     "VOINoUncertaintyElicitor",
-    "VOIOptimalElicitor",
+    "OptimalVOIElicitor",
+    "ApproximateVOIElicitor",
     "OQA",
 ]
 
@@ -212,7 +218,9 @@ class BaseVOIElicitor(BaseElicitor):
         self.eus = np.array([_.mean() for _ in self.utility_distributions()])
         self.offerable_outcomes = nmi.outcomes
         if self.dynamic_query_set and not isinstance(self.strategy, EStrategy):
-            raise ValueError("The strategy must be a EStrategy for VOIElicitor")
+            raise ValueError(
+                f"The strategy must be a EStrategy for {self.__class__.__name__}"
+            )
         if not self.dynamic_query_set and self.strategy is not None:
             raise ValueError(
                 "If you are not using a dynamic query set, then you cannot pass a strategy. It will not be used"
@@ -450,9 +458,9 @@ class BaseVOIElicitor(BaseElicitor):
         raise ValueError("utility_on_rejection should never be called on VOI Elicitors")
 
 
-class VOIElicitor(BaseVOIElicitor):
+class OptimalQueryElicitor(BaseVOIElicitor):
     """
-    The Optimal Querying Agent (OQA) for preference elicitation during negotiation.
+    The Optimal Query Agent (OQA) for preference elicitation during negotiation.
 
     This algorithm evaluates the value of information for each possible query
     and selects queries that maximize the expected utility improvement minus
@@ -571,7 +579,320 @@ class VOIElicitor(BaseVOIElicitor):
         return cost - sum(a * b for a, b in zip(answer_probabilities, answer_eeus))
 
 
-class VOIFastElicitor(BaseVOIElicitor):
+#: Cutoffs of the query set used by Baarslag & Kaisers (AAMAS 2017, Sec. 4.1):
+#: Q = {"is u(w) > c?" | w in outcomes, c in {0.1, ..., 0.9}}.
+BK2017_CUTOFFS: tuple[float, ...] = tuple(round(0.1 * i, 1) for i in range(1, 10))
+
+
+def _threshold_query(outcome: Outcome, cutoff: float) -> Query:
+    """Builds the boolean query "is u(outcome) > cutoff?".
+
+    The query itself costs nothing (`Query.cost == 0`). `User.ask` charges the
+    user's per-question cost, so asking k of these queries costs exactly
+    k x `User.cost`.
+    """
+    return Query(
+        answers=[
+            Answer(
+                outcomes=[outcome],
+                constraint=RangeConstraint(rng=(cutoff, 1.0)),
+                name="yes",
+            ),
+            Answer(
+                outcomes=[outcome],
+                constraint=RangeConstraint(rng=(0.0, cutoff)),
+                name="no",
+            ),
+        ],
+        cost=0.0,
+        probs=[0.5, 0.5],
+        name=f"{outcome}>{cutoff}",
+    )
+
+
+class NoQuestionsElicitor(OptimalQueryElicitor):
+    """
+    The "No Questions" baseline of Baarslag & Kaisers (AAMAS 2017, Sec. 4.2).
+    It "does not perform any queries and thus relies solely on prior utility
+    information".
+
+    It is an `OptimalQueryElicitor` (the Optimal Query Agent, OQA) that never
+    queries the user, so it negotiates exactly as OQA does at zero queries.
+    It is the lower bound that OQA reaches when queries become prohibitively
+    expensive.
+
+    In this package all elicitors make their offers through the base
+    negotiator, and OQA's offering policy only drives the accept decision in
+    `respond`. In practice this class therefore behaves like `DummyElicitor`
+    (the benchmark tables show identical results). It exists so that the
+    AAMAS 2017 baseline has its own name and shares OQA's code path.
+
+    Args:
+        strategy: Ignored. It is accepted so that every elicitor can be
+                  created with the same arguments.
+        user: The user (never asked).
+        **kwargs: Passed to `OptimalQueryElicitor`. `dynamic_query_set` and
+                  `queries` are ignored.
+    """
+
+    def __init__(self, strategy: EStrategy | None = None, user: User = None, **kwargs):
+        """Creates the elicitor. See the class docstring."""
+        kwargs.pop("dynamic_query_set", None)
+        kwargs.pop("queries", None)
+        super().__init__(
+            strategy=None, user=user, dynamic_query_set=False, queries=None, **kwargs
+        )
+
+    def init_query_eeus(self) -> None:
+        """No queries, so there is no EEU heap to build."""
+        self.eeu_query = []
+
+    def _query_eeu(
+        self, query, qindex, outcome, cost, outcome_index, eu_policy, eeu
+    ) -> float:
+        return 0.0
+
+    def elicit_single(self, state: MechanismState):
+        """Never asks anything."""
+        return False
+
+    def _ask_threshold_query(
+        self, outcome: Outcome, query: Query, state: MechanismState | None
+    ) -> None:
+        """Asks `query` about `outcome`, intersects the answer with the
+        current belief, and updates the offering policy. Used by the
+        query-asking subclasses."""
+        oldu = self.preferences.distributions[outcome]
+        response = self.user.ask(query)
+        if response.answer is None:
+            return
+        newu = response.answer.constraint.marginal(outcome)
+        if _scale(newu) < 1e-7:
+            self.preferences.distributions[outcome] = newu
+        else:
+            self.preferences.distributions[outcome] = newu & oldu
+        outcome_index = self.indices[outcome]
+        neweu = float(self.preferences.distributions[outcome])
+        self.eus[outcome_index] = neweu
+        self.update_optimal_policy(
+            index=outcome_index, outcome=outcome, oldu=float(oldu), newu=neweu
+        )
+        self.elicitation_history.append(
+            (query, newu, state.step if state is not None else None, self.current_eeu)
+        )
+
+
+class PerfectModelElicitor(NoQuestionsElicitor):
+    """
+    The "Perfect Model" baseline (theoretical upper bound) of Baarslag &
+    Kaisers (AAMAS 2017, Sec. 4.2). It has "by momentarily inspecting the
+    user's real utilities, perfect knowledge ... and hence it does not require
+    additional information from the user".
+
+    It is a `NoQuestionsElicitor` that uses the user's true utilities instead
+    of the prior. It never queries and pays no elicitation cost.
+
+    It is the AAMAS 2017 counterpart of `FullKnowledgeElicitor` ("full
+    knowledge" in Mohammad & Nakadai, SMC 2018; "ideal" in AAMAS 2019), and
+    in this package it behaves the same, because offers come from the base
+    negotiator for both. It should not be confused with
+    `PerfectForesightElicitor`, which has a perfect *opponent* model and
+    still pays to elicit.
+    """
+
+    def init_elicitation(self, preferences, queries=None, **kwargs) -> None:
+        """Initializes from the prior, then replaces every belief with the
+        user's true (point) utility and recomputes the offering policy."""
+        super().init_elicitation(preferences=preferences, queries=queries, **kwargs)
+        strt = time.perf_counter()
+        outcomes = self._nmi.outcomes
+        true_utils = [float(self.user.ufun(o)) for o in outcomes]
+        for o, u in zip(outcomes, true_utils):
+            self.preferences.distributions[o] = u
+        self.eus = np.array(true_utils)
+        self.init_optimal_policy()
+        self._elicitation_time += time.perf_counter() - strt
+
+
+class EntropyQueryElicitor(NoQuestionsElicitor):
+    """
+    The Entropy Query Agent benchmark of Baarslag & Kaisers (AAMAS 2017,
+    Sec. 4.2).
+
+    For a given k, it "incrementally selects those queries from Q that
+    maximize entropy in the user model by dividing the posterior in half. That
+    is, in each state p, it selects the query
+    :math:`\\arg\\min_{q \\in Q} |P(yes \\mid p, q) - 1/2|`. The user response
+    is used to update p, followed by another query selected by the same
+    principle, until a total of k queries have been posed."
+
+    The query set is the paper's
+    :math:`Q = \\{q_{\\omega,c} \\mid \\omega \\in \\Omega, c \\in \\{0.1, \\ldots,
+    0.9\\}\\}` of boolean queries "is :math:`u_\\omega > c`?" (see `cutoffs`). Each
+    query costs the user's per-question cost. Apart from how it chooses
+    queries, it is identical to `OptimalQueryElicitor`, as in the paper's
+    setup, where all strategies negotiate the same way. The criterion improves the accuracy of
+    the user model and ignores how the information affects the outcome.
+
+    :math:`P(yes)` is computed from the current belief, which is uniform on
+    its support. A query whose cutoff is outside the current support of its
+    outcome is uninformative and is skipped. Elicitation stops after k
+    queries, or earlier if no informative query is left.
+
+    Args:
+        strategy: Ignored. It is accepted so that every elicitor can be
+                  created with the same arguments.
+        user: The user to elicit.
+        n_queries: k, the total number of queries to ask during the
+                   negotiation.
+        cutoffs: The cutoff values c of the query set.
+        **kwargs: Passed to `OptimalQueryElicitor`.
+    """
+
+    def __init__(
+        self,
+        strategy: EStrategy | None = None,
+        user: User = None,
+        *,
+        n_queries: int = 10,
+        cutoffs: tuple[float, ...] = BK2017_CUTOFFS,
+        **kwargs,
+    ):
+        """Creates an `EntropyQueryElicitor`. See the class docstring."""
+        super().__init__(strategy=strategy, user=user, **kwargs)
+        self.n_queries = n_queries
+        self.cutoffs = tuple(cutoffs)
+        self.n_queries_asked = 0
+        self._cutoff_of_query: list[float] = []
+
+    def init_elicitation(self, preferences, queries=None, **kwargs) -> None:
+        """Builds the query set Q and resets the query counter."""
+        outcomes = list(self._nmi.outcomes)
+        self.queries = []
+        self._cutoff_of_query = []
+        built = []
+        for o in outcomes:
+            for c in self.cutoffs:
+                built.append((o, _threshold_query(o, c), 0.0))
+                self._cutoff_of_query.append(c)
+        self.n_queries_asked = 0
+        super().init_elicitation(preferences=preferences, queries=built, **kwargs)
+
+    def _best_entropy_query(self) -> int | None:
+        """The index of the query whose P(yes) is closest to 1/2."""
+        best, best_score = None, float("inf")
+        for qi, (outcome, query, _) in enumerate(self.queries):
+            if query is None or outcome is None:
+                continue
+            u = self.preferences.distributions[outcome]
+            lo, width = _loc(u), _scale(u)
+            if width < 1e-7:
+                continue
+            c = self._cutoff_of_query[qi]
+            if c <= lo + 1e-9 or c >= lo + width - 1e-9:
+                continue
+            score = abs((lo + width - c) / width - 0.5)
+            if score < best_score:
+                best, best_score = qi, score
+        return best
+
+    def elicit_single(self, state: MechanismState):
+        """Asks the maximum-entropy query, unless k queries have already been
+        asked or no informative query is left."""
+        if self.n_queries_asked >= self.n_queries:
+            return False
+        qi = self._best_entropy_query()
+        if qi is None:
+            return False
+        outcome, query, _ = self.queries[qi]
+        self.queries[qi] = (None, None, None)
+        self.n_queries_asked += 1
+        self._ask_threshold_query(outcome, query, state)
+        return True
+
+
+class RandomQueryElicitor(NoQuestionsElicitor):
+    """
+    The random elicitation baseline of Mohammad & Nakadai (AAMAS 2019,
+    Sec. 7): "a random elicitation algorithm that selects an outcome
+    :math:`\\omega` and cutoff utility value :math:`x_\\omega` randomly to
+    construct questions for the user".
+
+    In each round it asks up to `queries_per_round` questions of the form
+    "is :math:`u(\\omega) > x`?". For each question, :math:`\\omega` is drawn
+    uniformly from the outcomes whose belief is still wider than
+    `resolution`, and :math:`x` is drawn uniformly from that outcome's
+    current support, so every question can split the belief. It stops once
+    every belief is narrower than `resolution`, or when the best attainable
+    utility minus the cost paid so far falls to the reserved value (see
+    `BaseElicitor.elicit`).
+
+    The paper does not say how many random questions are asked, or when.
+    One question per round matches the random baselines of Baarslag &
+    Gerding (IJCAI 2015) and Mohammad & Nakadai (SMC 2018); see
+    `RandomElicitor`, which instead picks a random *outcome* and elicits it
+    deeply. Apart from how it chooses queries, this class is identical to
+    `OptimalQueryElicitor`, like the AAMAS 2017 benchmarks.
+
+    Args:
+        strategy: Ignored. It is accepted so that every elicitor can be
+                  created with the same arguments.
+        user: The user to elicit.
+        queries_per_round: The maximum number of random questions asked
+                           per negotiation round.
+        resolution: Beliefs narrower than this are not queried again.
+        **kwargs: Passed to `OptimalQueryElicitor`.
+    """
+
+    def __init__(
+        self,
+        strategy: EStrategy | None = None,
+        user: User = None,
+        *,
+        queries_per_round: int = 1,
+        resolution: float = 0.025,
+        **kwargs,
+    ):
+        """Creates a `RandomQueryElicitor`. See the class docstring."""
+        super().__init__(strategy=strategy, user=user, **kwargs)
+        self.queries_per_round = queries_per_round
+        self.resolution = resolution
+        self.n_queries_asked = 0
+        self._round: int | None = None
+        self._asked_this_round = 0
+
+    def init_elicitation(self, preferences, queries=None, **kwargs) -> None:
+        """Initializes elicitation and resets the query counters."""
+        super().init_elicitation(preferences=preferences, queries=queries, **kwargs)
+        self.n_queries_asked = 0
+        self._round, self._asked_this_round = None, 0
+
+    def elicit_single(self, state: MechanismState):
+        """Asks one random question, unless this round's quota is used up or
+        every belief is already narrower than `resolution`."""
+        step = state.step if state is not None else None
+        if step != self._round:
+            self._round, self._asked_this_round = step, 0
+        if self._asked_this_round >= self.queries_per_round:
+            return False
+        candidates = [
+            o
+            for o in self._nmi.outcomes
+            if _scale(self.preferences.distributions[o]) >= self.resolution
+        ]
+        if not candidates:
+            return False
+        outcome = random.choice(candidates)
+        u = self.preferences.distributions[outcome]
+        lo, width = _loc(u), _scale(u)
+        cutoff = random.uniform(lo, lo + width)
+        self._asked_this_round += 1
+        self.n_queries_asked += 1
+        self._ask_threshold_query(outcome, _threshold_query(outcome, cutoff), state)
+        return True
+
+
+class FastVOIElicitor(BaseVOIElicitor):
     """
     FastVOI algorithm for efficient utility elicitation during negotiations.
 
@@ -781,9 +1102,12 @@ class VOINoUncertaintyElicitor(BaseVOIElicitor):
         return False
 
 
-class VOIOptimalElicitor(BaseElicitor):
+class OptimalVOIElicitor(BaseElicitor):
     """
-    Optimal VOI elicitor with continuous query generation.
+    Optimal VOI elicitor with continuous query generation ("Optimal" in
+    Mohammad & Nakadai, AAMAS 2019). It searches every candidate threshold
+    (`prune=False`). See `ApproximateVOIElicitor` for the variant that prunes
+    the search ("Approximate" in the paper).
 
     This algorithm extends the VOI approach by automatically generating optimal
     queries of the form "Is u(o) > x?" without requiring the user to specify
@@ -827,13 +1151,13 @@ class VOIOptimalElicitor(BaseElicitor):
         true_utility_on_zero_cost=False,
         each_outcome_once=False,
         update_related_queries=True,
-        prune=True,
+        prune=False,
         opponent_model_factory: None
         | (
             Callable[[NegotiatorMechanismInterface], DiscreteAcceptanceModel]
         ) = lambda x: AdaptiveDiscreteAcceptanceModel.from_negotiation(nmi=x),
     ) -> None:
-        """Creates a `VOIOptimalElicitor`.
+        """Creates an `OptimalVOIElicitor`.
 
         Args:
             user: The user to elicit.
@@ -1214,5 +1538,25 @@ class VOIOptimalElicitor(BaseElicitor):
         heappush(self.eeu_query, qeeu)
 
 
-OQA = VOIElicitor
-"""An Alias for `VOIElicitor`"""
+class ApproximateVOIElicitor(OptimalVOIElicitor):
+    """
+    The approximate variant of `OptimalVOIElicitor` ("Approximate" in
+    Mohammad & Nakadai, AAMAS 2019). For each outcome it stops searching for
+    a better query threshold as soon as it finds a valid one (`prune=True`).
+    The paper reports that this gives the same utility as the exact variant
+    and runs faster on large outcome spaces.
+    """
+
+    def __init__(self, user: User, **kwargs) -> None:
+        """Creates an `ApproximateVOIElicitor` (`prune` defaults to `True`).
+
+        Args:
+            user: The user to elicit.
+            **kwargs: Passed to `OptimalVOIElicitor`.
+        """
+        kwargs.setdefault("prune", True)
+        super().__init__(user=user, **kwargs)
+
+
+OQA = OptimalQueryElicitor
+"""An alias for `OptimalQueryElicitor` (the paper's acronym)."""

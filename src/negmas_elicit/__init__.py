@@ -8,7 +8,14 @@ This module was extracted from the negmas library.
 from __future__ import annotations
 
 from negmas_elicit.base import BaseElicitor
-from negmas_elicit.baseline import DummyElicitor, FullKnowledgeElicitor
+from negmas_elicit.baseline import DummyElicitor, FullKnowledgeElicitor, IdealElicitor
+from negmas_elicit.benchmarks import (
+    ExpectedValueElicitor,
+    ExpectedValueIncomingElicitor,
+    OracleAcceptanceModel,
+    PerfectForesightElicitor,
+    RandomElicitor,
+)
 from negmas_elicit.common import (
     _loc,
     _locs,
@@ -36,11 +43,12 @@ from negmas_elicit.pandora import (
     FastElicitor,
     FullElicitor,
     MeanElicitor,
+    OptimalElicitor,
     OptimalIncrementalElicitor,
     OptimisticElicitor,
     PandoraElicitor,
     PessimisticElicitor,
-    RandomElicitor,
+    RandomIndexElicitor,
     weitzman_index_uniform,
 )
 from negmas_elicit.queries import (
@@ -60,11 +68,16 @@ from negmas_elicit.strategy import EStrategy
 from negmas_elicit.user import ElicitationRecord, User
 from negmas_elicit.voi import (
     OQA,
+    ApproximateVOIElicitor,
     BaseVOIElicitor,
-    VOIElicitor,
-    VOIFastElicitor,
+    EntropyQueryElicitor,
+    FastVOIElicitor,
+    NoQuestionsElicitor,
+    OptimalQueryElicitor,
+    OptimalVOIElicitor,
+    PerfectModelElicitor,
+    RandomQueryElicitor,
     VOINoUncertaintyElicitor,
-    VOIOptimalElicitor,
 )
 
 __all__ = (
@@ -107,12 +120,20 @@ __all__ = (
     # baseline
     "DummyElicitor",
     "FullKnowledgeElicitor",
+    "IdealElicitor",
+    # benchmarks (Baarslag & Gerding, IJCAI 2015)
+    "RandomElicitor",
+    "ExpectedValueElicitor",
+    "ExpectedValueIncomingElicitor",
+    "PerfectForesightElicitor",
+    "OracleAcceptanceModel",
     # pandora
     "BasePandoraElicitor",
     "PandoraElicitor",
+    "OptimalElicitor",
     "OptimalIncrementalElicitor",
     "FullElicitor",
-    "RandomElicitor",
+    "RandomIndexElicitor",
     "weitzman_index_uniform",
     "FastElicitor",
     "MeanElicitor",
@@ -122,10 +143,15 @@ __all__ = (
     "OptimisticElicitor",
     # voi
     "BaseVOIElicitor",
-    "VOIElicitor",
-    "VOIFastElicitor",
+    "OptimalQueryElicitor",
+    "EntropyQueryElicitor",
+    "NoQuestionsElicitor",
+    "PerfectModelElicitor",
+    "RandomQueryElicitor",
+    "FastVOIElicitor",
     "VOINoUncertaintyElicitor",
-    "VOIOptimalElicitor",
+    "OptimalVOIElicitor",
+    "ApproximateVOIElicitor",
     "OQA",
     # mechanism
     "SAOElicitingMechanism",

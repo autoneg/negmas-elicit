@@ -13,16 +13,16 @@ value-of-information based elicitation:
 
 | Family | Algorithm | Reference |
 |--------|-----------|-----------|
-| Pandora's Box | `PandoraElicitor`, `OptimalIncrementalElicitor` | [Baarslag & Gerding, *IJCAI 2015*](https://www.ijcai.org/Proceedings/15/Papers/008.pdf) |
-| Practical strategies | `FastElicitor`, `MeanElicitor`, `BalancedElicitor`, `AspiringElicitor`, `OptimisticElicitor`, `PessimisticElicitor` | [Mohammad & Nakadai, *IEEE SMC 2018*](https://doi.org/10.1109/SMC.2018.00525) |
-| Value of Information | `VOIElicitor` (OQA) | [Baarslag & Kaisers, *AAMAS 2017*](https://ifaamas.org/Proceedings/aamas2017/pdfs/p391.pdf) |
-| Fast VOI | `VOIFastElicitor` | [Mohammad & Nakadai, *PRIMA 2018*](https://link.springer.com/chapter/10.1007/978-3-030-03098-8_42) |
-| Optimal VOI | `VOIOptimalElicitor` | [Mohammad & Nakadai, *AAMAS 2019*](https://www.ifaamas.org/Proceedings/aamas2019/pdfs/p242.pdf) |
+| Pandora's-box | `PandoraElicitor`, plus the paper's benchmarks `RandomElicitor`, `FullElicitor`, `ExpectedValueElicitor`, `ExpectedValueIncomingElicitor`, `PerfectForesightElicitor` | [Baarslag & Gerding, *IJCAI 2015*](https://www.ijcai.org/Proceedings/15/Papers/008.pdf) |
+| Practical Pandora's-box | `MeanElicitor`, `BalancedElicitor`, plus variants `FastElicitor`, `AspiringElicitor`, `OptimisticElicitor`, `PessimisticElicitor`, `OptimalIncrementalElicitor` | [Mohammad & Nakadai, *IEEE SMC 2018*](https://doi.org/10.1109/SMC.2018.00525) |
+| Value of Information | `OptimalQueryElicitor` (OQA), plus the paper's benchmarks `EntropyQueryElicitor`, `NoQuestionsElicitor`, `PerfectModelElicitor` | [Baarslag & Kaisers, *AAMAS 2017*](https://ifaamas.org/Proceedings/aamas2017/pdfs/p391.pdf) |
+| FastVOI | `FastVOIElicitor` | [Mohammad & Nakadai, *PRIMA 2018*](https://link.springer.com/chapter/10.1007/978-3-030-03098-8_42) |
+| Optimal VOI | `OptimalVOIElicitor` ("Optimal"), `ApproximateVOIElicitor` ("Approximate"), plus the paper's random baseline `RandomQueryElicitor` | [Mohammad & Nakadai, *AAMAS 2019*](https://www.ifaamas.org/Proceedings/aamas2019/pdfs/p242.pdf) |
 
 ## Features
 
 - **Many elicitors** — Pandora's-box elicitors, value-of-information (VOI) elicitors,
-  and baselines (`DummyElicitor`, `FullKnowledgeElicitor`).
+  the benchmarks from the papers, and baselines (`DummyElicitor`, `FullKnowledgeElicitor`).
 - **Query types** — range, comparison, ranking and marginal-neutrality constraints.
 - **User modeling** — a `User` that answers queries with a configurable per-query cost.
 - **Deep-elicitation strategies** — `EStrategy` (`bisection`, `titration`, `pingpong`, ...).

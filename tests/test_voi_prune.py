@@ -2,7 +2,7 @@
 
 These cover ``BaseElicitor._prune_related_queries``, which was previously
 inlined (and duplicated) in ``BaseVOIElicitor.elicit_single`` and
-``VOIOptimalElicitor.elicit_single`` with two bugs:
+``OptimalVOIElicitor.elicit_single`` with two bugs:
 
 * the enumerate index ``i`` was used instead of the actual query index
   ``qind`` to index ``self.queries`` -- invalidating unrelated queries and
@@ -11,7 +11,7 @@ inlined (and duplicated) in ``BaseVOIElicitor.elicit_single`` and
   raising ``AttributeError`` whenever a query's answer set was pruned
   (``2 <= len(tokeep) < len(answers)``).
 
-The tests build a bare ``VOIElicitor`` (bypassing ``__init__``) and exercise
+The tests build a bare ``OptimalQueryElicitor`` (bypassing ``__init__``) and exercise
 the helper directly so the behaviour is pinned down regardless of whether the
 full negotiation flow happens to trigger the pruning path.
 """
@@ -22,7 +22,7 @@ import pytest
 from negmas.helpers.prob import UNIFORM, ScipyDistribution
 
 from negmas_elicit.queries import Answer, Query, RangeConstraint
-from negmas_elicit.voi import VOIElicitor
+from negmas_elicit.voi import OptimalQueryElicitor
 
 
 def _answer(lo: float, hi: float) -> Answer:
@@ -42,8 +42,8 @@ def _uniform(lo: float, hi: float) -> ScipyDistribution:
     return ScipyDistribution(type=UNIFORM, loc=lo, scale=hi - lo)
 
 
-def _bare_elicitor(queries, queries_of_outcome) -> VOIElicitor:
-    el = object.__new__(VOIElicitor)
+def _bare_elicitor(queries, queries_of_outcome) -> OptimalQueryElicitor:
+    el = object.__new__(OptimalQueryElicitor)
     el.queries = queries
     el.queries_of_outcome = queries_of_outcome
     return el
@@ -51,9 +51,9 @@ def _bare_elicitor(queries, queries_of_outcome) -> VOIElicitor:
 
 @pytest.mark.parametrize("elicitor_type", ["voi", "voi_optimal"])
 def test_none_queries_of_outcome_returns_newu_unchanged(elicitor_type):
-    from negmas_elicit.voi import VOIOptimalElicitor
+    from negmas_elicit.voi import OptimalVOIElicitor
 
-    cls = VOIElicitor if elicitor_type == "voi" else VOIOptimalElicitor
+    cls = OptimalQueryElicitor if elicitor_type == "voi" else OptimalVOIElicitor
     el = object.__new__(cls)
     el.queries = []
     el.queries_of_outcome = None

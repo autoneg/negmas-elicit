@@ -939,7 +939,7 @@ wheels = [
 [[package]]
 name = "negmas"
 version = "0.17.0"
-source = { git = "https://github.com/yasserfarouk/negmas.git?branch=main#9d7467042f5d2edca439aa4b8ff1ba2d95435778" }
+source = { git = "https://github.com/yasserfarouk/negmas.git?branch=main#453732f53e7982e7f8d08cc188df8f9a0e11f65b" }
 dependencies = [
     { name = "attrs" },
     { name = "click" },

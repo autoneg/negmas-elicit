@@ -22,7 +22,7 @@ This module contains two related families of elicitors:
 
   implemented by `FastElicitor`, `MeanElicitor`, `BalancedElicitor`,
   `AspiringElicitor`, `OptimisticElicitor`, and `PessimisticElicitor`
-  (`FullElicitor` and `RandomElicitor` are baselines built on the same
+  (`FullElicitor` and `RandomIndexElicitor` are baselines built on the same
   framework).
 """
 
@@ -67,9 +67,10 @@ if TYPE_CHECKING:
 __all__ = [
     "BasePandoraElicitor",
     "PandoraElicitor",
+    "OptimalElicitor",
     "OptimalIncrementalElicitor",
     "FullElicitor",
-    "RandomElicitor",
+    "RandomIndexElicitor",
     "weitzman_index_uniform",
     "FastElicitor",
     "MeanElicitor",
@@ -363,7 +364,12 @@ class BasePandoraElicitor(BaseElicitor):
 
         xw = list(self.preferences.distributions.values())
         if len(unknown) == 0:
-            return
+            # Return the (empty) list, not None: `on_opponent_model_updated`
+            # assigns the result to `self.unknown`, and a `None` there makes
+            # the next `can_elicit()`/`offer_to_elicit()` call `init_unknowns`,
+            # which rebuilds the heap with *every* outcome and re-elicits
+            # outcomes that are already known.
+            return unknown
         unknown_indices = [_[1] for _ in unknown if _[1] is not None]
         if updated_outcomes is None:
             updated_outcomes = unknown_indices
@@ -655,10 +661,15 @@ class FullElicitor(BasePandoraElicitor):
         self.unknown = []
 
 
-class RandomElicitor(BasePandoraElicitor):
+class RandomIndexElicitor(BasePandoraElicitor):
     """
     Uses a random index instead of the optimal z-index used by the Pandora's
     box solution.
+
+    This is *not* the random baseline of Baarslag & Gerding (2015) or
+    Mohammad & Nakadai (2018) (which elicit one random outcome per round; see
+    `negmas_elicit.RandomElicitor`): it keeps eliciting, in random order,
+    while the random index exceeds the cutoff utility.
     """
 
     def __init__(
@@ -675,7 +686,7 @@ class RandomElicitor(BasePandoraElicitor):
         single_elicitation_per_round=False,
         **kwargs,
     ) -> None:
-        """Creates a `RandomElicitor`.
+        """Creates a `RandomIndexElicitor`.
 
         Args:
             strategy: The elicitation strategy.
@@ -726,6 +737,23 @@ class RandomElicitor(BasePandoraElicitor):
             u: The new utility value (unused).
         """
         pass
+
+    def on_opponent_model_updated(
+        self, outcomes: list[Outcome], old: list[float], new: list[float]
+    ) -> None:
+        """Does nothing, since the random index does not depend on the
+        opponent model.
+
+        The inherited handler recomputed `z_index` for the updated outcomes.
+        That replaced their random indices with Weitzman indices and dropped
+        the `None` (break-off) entry, so after the first opponent offer the
+        elicitor was no longer random.
+
+        Args:
+            outcomes: The outcomes whose acceptance probability changed (unused).
+            old: The old acceptance probabilities (unused).
+            new: The new acceptance probabilities (unused).
+        """
 
 
 class PandoraElicitor(BasePandoraElicitor):
@@ -823,6 +851,11 @@ class PandoraElicitor(BasePandoraElicitor):
         ).items():
             kwargs.setdefault(_k, _v)
         super().__init__(strategy=strategy, user=user, **kwargs)
+
+
+OptimalElicitor = PandoraElicitor
+"""Alias for `PandoraElicitor`, under the name used in Mohammad & Nakadai
+(SMC 2018): "the optimal elicitation algorithm with deep elicitation"."""
 
 
 class FastElicitor(PandoraElicitor):

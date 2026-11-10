@@ -28,18 +28,32 @@ from negmas_elicit.mechanism import SAOElicitingMechanism
 
 #: The elicitor types understood by ``SAOElicitingMechanism(elicitor_type=...)``.
 ELICITOR_TYPES: tuple[str, ...] = (
+    # baselines
     "full_knowledge",
-    "full",
-    "random",
+    # Pandora's-box (Baarslag & Gerding, IJCAI 2015) + its benchmarks
     "pandora",
+    "random",
+    "full",
+    "expected_value",
+    "expected_value_incoming",
+    "perfect_foresight",
+    # Practical Pandora's-box (Mohammad & Nakadai, SMC 2018)
     "fast",
     "mean",
     "balanced",
     "optimistic",
     "pessimistic",
+    "random_index",
+    # VOI: OQA (Baarslag & Kaisers, AAMAS 2017) + its benchmarks
     "voi",
+    "entropy",
+    "no_questions",
+    "perfect_model",
+    # VOI: FastVOI (PRIMA 2018), Optimal/Approximate VOI (AAMAS 2019)
     "voi_fast",
     "voi_optimal",
+    "voi_approximate",
+    "random_query",
 )
 
 #: The deep-elicitation query strategies understood by `EStrategy`.
@@ -134,7 +148,9 @@ def run_session(
         opponent_type=opponent_type,
     )
     kwargs: dict = dict(elicitor_type=elicitor_type, dynamic_queries=dynamic_queries)
-    if strategy is not None and "optimal" not in elicitor_type:
+    if strategy is not None and not (
+        "optimal" in elicitor_type or "approximate" in elicitor_type
+    ):
         kwargs["elicitation_strategy"] = strategy
     mechanism = SAOElicitingMechanism(**config, **kwargs)
     mechanism.run()

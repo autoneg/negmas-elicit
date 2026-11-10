@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import math
 import random
+import re
 import time
 from typing import Any
 
@@ -36,21 +37,32 @@ from negmas.sao import (
 
 from negmas_elicit.base import BaseElicitor
 from negmas_elicit.baseline import DummyElicitor, FullKnowledgeElicitor
+from negmas_elicit.benchmarks import (
+    ExpectedValueElicitor,
+    ExpectedValueIncomingElicitor,
+    PerfectForesightElicitor,
+    RandomElicitor,
+)
 from negmas_elicit.expectors import (
     BalancedExpector,
     MaxExpector,
     MeanExpector,
     MinExpector,
 )
-from negmas_elicit.pandora import FullElicitor, RandomElicitor
+from negmas_elicit.pandora import FullElicitor, RandomIndexElicitor
 from negmas_elicit.queries import Answer, Query, RangeConstraint
 from negmas_elicit.strategy import EStrategy
 from negmas_elicit.user import User
 from negmas_elicit.voi import (
-    VOIElicitor,
-    VOIFastElicitor,
+    ApproximateVOIElicitor,
+    EntropyQueryElicitor,
+    FastVOIElicitor,
+    NoQuestionsElicitor,
+    OptimalQueryElicitor,
+    OptimalVOIElicitor,
+    PerfectModelElicitor,
+    RandomQueryElicitor,
     VOINoUncertaintyElicitor,
-    VOIOptimalElicitor,
 )
 
 __all__ = ["SAOElicitingMechanism"]
@@ -241,15 +253,29 @@ class SAOElicitingMechanism(SAOMechanism):
                                   optimal elicitor (which generates its own
                                   continuous queries).
             toughness: Toughness of the base negotiator used by the elicitor.
-            elicitor_type: Which elicitor algorithm to use. Recognized values
-                           include `"full"`, `"dummy"`, `"full_knowledge"`,
-                           `"random_deep"`, `"random_shallow"`/`"random"`,
-                           `"pessimistic"`, `"optimistic"`, `"balanced"`,
-                           `"pandora"`, `"fast"`, `"mean"`, and any name
-                           containing `"voi"` (optionally combined with
-                           `"fast"`, `"optimal"`, `"no_uncertainty"`/
-                           `"full_knowledge"`, `"balanced"`, `"optimistic"`/
-                           `"max"`, `"pessimistic"`/`"min"`).
+            elicitor_type: Which elicitor algorithm to use. Recognized values:
+
+                - baselines: `"full_knowledge"`, `"dummy"`;
+                - Baarslag & Gerding (IJCAI 2015): `"pandora"` and its
+                  benchmarks `"random"` (one random outcome per round),
+                  `"full"`, `"expected_value"`,
+                  `"expected_value_incoming"` and `"perfect_foresight"`
+                  (upper bound with a perfect opponent model);
+                - Mohammad & Nakadai (SMC 2018): `"mean"`, `"balanced"`,
+                  `"fast"`, `"optimistic"`, `"pessimistic"`;
+                - `"random_index"` / `"random_shallow"` /
+                  `"random_deep"`: Pandora loop with a random index;
+                - Baarslag & Kaisers (AAMAS 2017): `"voi"` (OQA) and its
+                  benchmarks `"entropy"` / `"entropy<k>"` (Entropy Query
+                  Agent asking k queries, default 10), `"no_questions"`
+                  and `"perfect_model"`;
+                - `"voi_fast"` (FastVOI, PRIMA 2018), `"voi_optimal"` and
+                  `"voi_approximate"` (Optimal VOI and its approximate
+                  variant, AAMAS 2019), and that paper's `"random_query"`
+                  baseline (random outcome and random cutoff);
+                - any other name containing `"voi"`, optionally combined
+                  with `"no_uncertainty"`/`"full_knowledge"`, `"balanced"`,
+                  `"optimistic"`/`"max"`, `"pessimistic"`/`"min"`.
             history_file_name: [Optional] File to write negotiation logs to.
             screen_log: If `True`, also logs to the screen (at DEBUG level);
                         otherwise only ERROR-level logs go to the screen.
@@ -320,7 +346,9 @@ class SAOElicitingMechanism(SAOMechanism):
         )
         if resolution is None:
             resolution = max(elicitor_reserved_value / 4, 0.025)
-        if "voi" in elicitor_type and "optimal" in elicitor_type:
+        if "voi" in elicitor_type and (
+            "optimal" in elicitor_type or "approximate" in elicitor_type
+        ):
             strategy = None
         else:
             strategy = EStrategy(strategy=elicitation_strategy, resolution=resolution)
@@ -357,20 +385,60 @@ class SAOElicitingMechanism(SAOMechanism):
                 )
 
             if type_ == "random_deep":
-                return RandomElicitor(
+                return RandomIndexElicitor(
                     strategy=strategy,
                     deep_elicitation=True,
                     user=user,
                     base_negotiator=base_negotiator,
                 )
 
-            if type_ in ("random_shallow", "random"):
-                return RandomElicitor(
+            if type_ in ("random_shallow", "random_index"):
+                return RandomIndexElicitor(
                     strategy=strategy,
                     deep_elicitation=False,
                     user=user,
                     base_negotiator=base_negotiator,
                 )
+
+            # Baarslag & Gerding (IJCAI 2015) benchmarks. Resolved by exact
+            # name before the substring-based dispatch below.
+            pandora_kwargs = dict(
+                strategy=strategy,
+                user=user,
+                base_negotiator=base_negotiator,
+                opponent_model_factory=lambda x: opponent_model,
+            )
+            if type_ == "random":
+                return RandomElicitor(**pandora_kwargs)
+            if type_ == "expected_value":
+                return ExpectedValueElicitor(**pandora_kwargs)
+            if type_ == "expected_value_incoming":
+                return ExpectedValueIncomingElicitor(**pandora_kwargs)
+            if type_ == "perfect_foresight":
+                pandora_kwargs.pop("opponent_model_factory")
+                return PerfectForesightElicitor(opponent=opponent, **pandora_kwargs)
+
+            # Baarslag & Kaisers (AAMAS 2017) benchmarks: they bid with the
+            # OQA policy and differ only in how they query.
+            voi_kwargs = dict(
+                user=user,
+                base_negotiator=base_negotiator,
+                opponent_model_factory=lambda x: opponent_model,
+                single_elicitation_per_round=False,
+                each_outcome_once=each_outcome_once,
+                update_related_queries=update_related_queries,
+            )
+            if type_ == "no_questions":
+                return NoQuestionsElicitor(**voi_kwargs)
+            if type_ == "perfect_model":
+                return PerfectModelElicitor(**voi_kwargs)
+            # Mohammad & Nakadai (AAMAS 2019) random-question baseline.
+            if type_ == "random_query":
+                return RandomQueryElicitor(resolution=resolution, **voi_kwargs)
+            m = re.fullmatch(r"entropy(\d+)?", type_)
+            if m:
+                k = int(m.group(1)) if m.group(1) else 10
+                return EntropyQueryElicitor(n_queries=k, **voi_kwargs)
             if type_ in (
                 "pessimistic",
                 "optimistic",
@@ -401,12 +469,13 @@ class SAOElicitingMechanism(SAOMechanism):
                     expector_factory = MinExpector
 
                 if "fast" in type_:
-                    factory = VOIFastElicitor
-                elif "optimal" in type_:
-                    prune = "prune" in type_ or "fast" in type_
+                    factory = FastVOIElicitor
+                elif "optimal" in type_ or "approximate" in type_:
+                    prune = "prune" in type_ or "approximate" in type_
                     if "no" in type_:
                         prune = not prune
-                    return VOIOptimalElicitor(
+                    voi_cls = ApproximateVOIElicitor if prune else OptimalVOIElicitor
+                    return voi_cls(
                         user=user,
                         resolution=resolution,
                         opponent_model_factory=lambda x: opponent_model,
@@ -420,7 +489,7 @@ class SAOElicitingMechanism(SAOMechanism):
                 elif "no_uncertainty" in type_ or "full_knowledge" in type_:
                     factory = VOINoUncertaintyElicitor
                 else:
-                    factory = VOIElicitor
+                    factory = OptimalQueryElicitor
 
                 if not dynamic_queries and "optimal" not in type_:
                     queries = []

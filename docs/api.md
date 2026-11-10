@@ -1,7 +1,7 @@
 # API Reference
 
 Everything documented here is importable directly from `negmas_elicit`
-(e.g. `from negmas_elicit import VOIElicitor`).
+(e.g. `from negmas_elicit import OptimalQueryElicitor`).
 
 ## Mechanism
 
@@ -79,7 +79,10 @@ Everything documented here is importable directly from `negmas_elicit`
 ::: negmas_elicit.FullKnowledgeElicitor
     options: { show_root_heading: true, heading_level: 3 }
 
-### Pandora's-box elicitors
+::: negmas_elicit.IdealElicitor
+    options: { show_root_heading: true, heading_level: 3 }
+
+### Pandora's-box elicitors (Baarslag & Gerding, IJCAI 2015)
 
 ::: negmas_elicit.BasePandoraElicitor
     options: { show_root_heading: true, heading_level: 3 }
@@ -87,13 +90,35 @@ Everything documented here is importable directly from `negmas_elicit`
 ::: negmas_elicit.PandoraElicitor
     options: { show_root_heading: true, heading_level: 3 }
 
-::: negmas_elicit.OptimalIncrementalElicitor
+::: negmas_elicit.OptimalElicitor
+    options: { show_root_heading: true, heading_level: 3 }
+
+::: negmas_elicit.weitzman_index_uniform
+    options: { show_root_heading: true, heading_level: 3 }
+
+### Pandora's-box benchmarks (Baarslag & Gerding, IJCAI 2015)
+
+::: negmas_elicit.RandomElicitor
     options: { show_root_heading: true, heading_level: 3 }
 
 ::: negmas_elicit.FullElicitor
     options: { show_root_heading: true, heading_level: 3 }
 
-::: negmas_elicit.RandomElicitor
+::: negmas_elicit.ExpectedValueElicitor
+    options: { show_root_heading: true, heading_level: 3 }
+
+::: negmas_elicit.ExpectedValueIncomingElicitor
+    options: { show_root_heading: true, heading_level: 3 }
+
+::: negmas_elicit.PerfectForesightElicitor
+    options: { show_root_heading: true, heading_level: 3 }
+
+::: negmas_elicit.OracleAcceptanceModel
+    options: { show_root_heading: true, heading_level: 3 }
+
+### Practical Pandora's-box elicitors (Mohammad & Nakadai, IEEE SMC 2018)
+
+::: negmas_elicit.OptimalIncrementalElicitor
     options: { show_root_heading: true, heading_level: 3 }
 
 ::: negmas_elicit.MeanElicitor
@@ -114,7 +139,7 @@ Everything documented here is importable directly from `negmas_elicit`
 ::: negmas_elicit.FastElicitor
     options: { show_root_heading: true, heading_level: 3 }
 
-::: negmas_elicit.weitzman_index_uniform
+::: negmas_elicit.RandomIndexElicitor
     options: { show_root_heading: true, heading_level: 3 }
 
 ### Value-of-information elicitors
@@ -122,19 +147,34 @@ Everything documented here is importable directly from `negmas_elicit`
 ::: negmas_elicit.BaseVOIElicitor
     options: { show_root_heading: true, heading_level: 3 }
 
-::: negmas_elicit.VOIElicitor
-    options: { show_root_heading: true, heading_level: 3 }
-
-::: negmas_elicit.VOIFastElicitor
-    options: { show_root_heading: true, heading_level: 3 }
-
-::: negmas_elicit.VOINoUncertaintyElicitor
-    options: { show_root_heading: true, heading_level: 3 }
-
-::: negmas_elicit.VOIOptimalElicitor
+::: negmas_elicit.OptimalQueryElicitor
     options: { show_root_heading: true, heading_level: 3 }
 
 ::: negmas_elicit.OQA
+    options: { show_root_heading: true, heading_level: 3 }
+
+::: negmas_elicit.EntropyQueryElicitor
+    options: { show_root_heading: true, heading_level: 3 }
+
+::: negmas_elicit.NoQuestionsElicitor
+    options: { show_root_heading: true, heading_level: 3 }
+
+::: negmas_elicit.PerfectModelElicitor
+    options: { show_root_heading: true, heading_level: 3 }
+
+::: negmas_elicit.FastVOIElicitor
+    options: { show_root_heading: true, heading_level: 3 }
+
+::: negmas_elicit.OptimalVOIElicitor
+    options: { show_root_heading: true, heading_level: 3 }
+
+::: negmas_elicit.ApproximateVOIElicitor
+    options: { show_root_heading: true, heading_level: 3 }
+
+::: negmas_elicit.RandomQueryElicitor
+    options: { show_root_heading: true, heading_level: 3 }
+
+::: negmas_elicit.VOINoUncertaintyElicitor
     options: { show_root_heading: true, heading_level: 3 }
 
 ## Expectors

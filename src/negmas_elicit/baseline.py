@@ -11,7 +11,7 @@ from negmas.preferences import IPUtilityFunction
 
 from negmas_elicit.base import BaseElicitor
 
-__all__ = ["DummyElicitor", "FullKnowledgeElicitor"]
+__all__ = ["DummyElicitor", "FullKnowledgeElicitor", "IdealElicitor"]
 
 
 class DummyElicitor(BaseElicitor):
@@ -142,3 +142,9 @@ class FullKnowledgeElicitor(BaseElicitor):
         strt_time = time.perf_counter()
         self.offerable_outcomes = self._nmi.outcomes
         self._elicitation_time += time.perf_counter() - strt_time
+
+
+IdealElicitor = FullKnowledgeElicitor
+"""Alias for `FullKnowledgeElicitor`, under the name used in Mohammad & Nakadai
+(AAMAS 2019): "a full knowledge algorithm that knows the utility function of
+the actor (called ideal as it represents the ideal case)"."""

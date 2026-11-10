@@ -13,6 +13,7 @@ negmas-elicit/
 │   ├── expectors.py           # Expector implementations (mean/max/min/balanced/aspiring)
 │   ├── base.py                # BaseElicitor: the elicitor abstract base class
 │   ├── baseline.py            # DummyElicitor, FullKnowledgeElicitor (baselines)
+│   ├── benchmarks.py          # Baarslag & Gerding (IJCAI 2015) benchmark elicitors
 │   ├── pandora.py             # Pandora's-box (Baarslag & Gerding 2015) + practical strategies (Mohammad & Nakadai 2018)
 │   ├── voi.py                 # value-of-information elicitors (2017/2018/2019)
 │   ├── mechanism.py           # SAOElicitingMechanism (the end-to-end negotiation)
@@ -64,9 +65,10 @@ negmas-elicit/
 | `queries` | `Constraint`, `RangeConstraint`, `RankConstraint`, `ComparisonConstraint`, `MarginalNeutralConstraint`, `Answer`, `Query`, `QResponse`, `CostEvaluator`, `next_query`, `possible_queries` |
 | `expectors` | `Expector`, `StaticExpector`, `MeanExpector`, `MaxExpector`, `MinExpector`, `BalancedExpector`, `AspiringExpector` |
 | `base` | `BaseElicitor` |
-| `baseline` | `DummyElicitor`, `FullKnowledgeElicitor` |
-| `pandora` | `BasePandoraElicitor`, `PandoraElicitor`, `OptimalIncrementalElicitor`, `FullElicitor`, `RandomElicitor`, `MeanElicitor`, `BalancedElicitor`, `AspiringElicitor`, `PessimisticElicitor`, `OptimisticElicitor`, `FastElicitor`, `weitzman_index_uniform` |
-| `voi` | `BaseVOIElicitor`, `VOIElicitor`, `VOIFastElicitor`, `VOINoUncertaintyElicitor`, `VOIOptimalElicitor`, `OQA` |
+| `baseline` | `DummyElicitor`, `FullKnowledgeElicitor`, `IdealElicitor` |
+| `benchmarks` | `RandomElicitor`, `ExpectedValueElicitor`, `ExpectedValueIncomingElicitor`, `PerfectForesightElicitor`, `OracleAcceptanceModel` |
+| `pandora` | `BasePandoraElicitor`, `PandoraElicitor`, `OptimalElicitor`, `OptimalIncrementalElicitor`, `FullElicitor`, `RandomIndexElicitor`, `MeanElicitor`, `BalancedElicitor`, `AspiringElicitor`, `PessimisticElicitor`, `OptimisticElicitor`, `FastElicitor`, `weitzman_index_uniform` |
+| `voi` | `BaseVOIElicitor`, `OptimalQueryElicitor`, `OQA`, `EntropyQueryElicitor`, `NoQuestionsElicitor`, `PerfectModelElicitor`, `RandomQueryElicitor`, `FastVOIElicitor`, `OptimalVOIElicitor`, `ApproximateVOIElicitor`, `VOINoUncertaintyElicitor` |
 | `mechanism` | `SAOElicitingMechanism` |
 | `cli` | `main`, `run_session` (the `negmas-elicit` command) |
 

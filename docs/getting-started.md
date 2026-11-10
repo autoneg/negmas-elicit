@@ -25,7 +25,7 @@ pip install -e ".[dev,docs]"     # or: uv sync --all-extras
 | User | `User` | Owns the *true* utility function and answers queries at a per-query `cost`. |
 | Query strategy | `EStrategy` | Decides which "deep" query to ask next to narrow a utility estimate. |
 | Query / Answer | `Query`, `Answer`, `Constraint` | A question, its possible answers, and the utility constraint each implies. |
-| Elicitor | `PandoraElicitor`, `VOIElicitor`, ... | A negotiator that decides *when/whether* to query the user while negotiating. |
+| Elicitor | `PandoraElicitor`, `OptimalQueryElicitor`, ... | A negotiator that decides *when/whether* to query the user while negotiating. |
 | Expector | `MeanExpector`, `BalancedExpector`, ... | Reduces a probabilistic utility (a `Distribution`) to a scalar for decisions. |
 | Mechanism | `SAOElicitingMechanism` | An alternating-offers negotiation wired up with an elicitor + opponent. |
 
@@ -149,11 +149,16 @@ print(mech.elicitation_state["elicitor_utility"], mech.elicitation_state["n_quer
 
 | `elicitor_type` | Class | Notes |
 |-----------------|-------|-------|
-| `full_knowledge` | `FullKnowledgeElicitor` | Knows the true ufun — an upper baseline. |
+| `full_knowledge` | `FullKnowledgeElicitor` | Knows the true ufun and asks nothing (a no-query upper baseline). |
 | `pandora` | `PandoraElicitor` | Baarslag & Gerding's Pandora's-box method (IJCAI 2015). |
-| `fast`, `mean`, `balanced`, `optimistic`, `pessimistic` | `FastElicitor`, `MeanElicitor`, ... | Mohammad & Nakadai's practical elicitation strategies (IEEE SMC 2018). |
-| `voi`, `voi_fast` | `VOIElicitor`, `VOIFastElicitor` | Value-of-information elicitation. |
-| `voi_optimal` | `VOIOptimalElicitor` | Optimal value-of-information elicitation. |
+| `random`, `full`, `expected_value`, `expected_value_incoming`, `perfect_foresight` | `RandomElicitor`, `FullElicitor`, `ExpectedValueElicitor`, `ExpectedValueIncomingElicitor`, `PerfectForesightElicitor` | The IJCAI 2015 benchmarks: one random outcome per round; elicit everything; max E(x^v) - c; the same plus eliciting every incoming offer; Pandora with a perfect opponent model. |
+| `mean`, `balanced`, `fast`, `optimistic`, `pessimistic` | `MeanElicitor`, `BalancedElicitor`, ... | Mohammad & Nakadai's practical elicitation strategies (IEEE SMC 2018). |
+| `random_index` | `RandomIndexElicitor` | Pandora loop with a random index instead of the z-index. |
+| `voi` | `OptimalQueryElicitor` | Optimal Query Agent, OQA (Baarslag & Kaisers, AAMAS 2017). |
+| `entropy` / `entropy<k>`, `no_questions`, `perfect_model` | `EntropyQueryElicitor`, `NoQuestionsElicitor`, `PerfectModelElicitor` | The AAMAS 2017 benchmarks. They bid like OQA and differ only in how they query. |
+| `voi_fast` | `FastVOIElicitor` | FastVOI (Mohammad & Nakadai, PRIMA 2018). |
+| `voi_optimal`, `voi_approximate` | `OptimalVOIElicitor`, `ApproximateVOIElicitor` | Optimal VOI and its pruned approximation (Mohammad & Nakadai, AAMAS 2019). |
+| `random_query` | `RandomQueryElicitor` | The AAMAS 2019 random baseline: one question per round about a random outcome, with a random cutoff. |
 
 ## Next steps
 
