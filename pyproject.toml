@@ -28,7 +28,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "negmas>=0.17.0",
+    "negmas>=0.19.1",
     "sortedcontainers>=2.4.0",
 ]
 
